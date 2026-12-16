@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <memory>
 
 #include "findsyscalls.h"
 #include "analysis/dataflow.h"
@@ -18,18 +19,17 @@ void FindSyscalls::visit(Function *function) {
     // equivalent to a syscall() instruction.
     if (isSyscallFunction(function)) return;
 
-    auto graph = new ControlFlowGraph(function);
+    auto graph = std::make_unique<ControlFlowGraph>(function);
     if(graph->getCount() == 0) {
         LOG(1, "Skipping function " << function->getName()
             << " with empty CFG");
-        delete graph;
         return;
     }
-    auto config = new UDConfiguration(graph);
-    auto working = new UDRegMemWorkingSet(function, graph);
-    auto usedef = new UseDef(config, working);
+    auto config = std::make_unique<UDConfiguration>(graph.get());
+    auto working = std::make_unique<UDRegMemWorkingSet>(function, graph.get());
+    auto usedef = std::make_unique<UseDef>(config.get(), working.get());
 
-    SccOrder order(graph);
+    SccOrder order(graph.get());
     order.genFull(0);
     usedef->analyze(order.get());
 
@@ -52,7 +52,9 @@ void FindSyscalls::visit(Function *function) {
             else if (auto cfi = dynamic_cast<ControlFlowInstruction *>(
                          instr->getSemantic())) {
                 Function *func_target;
-                auto target = cfi->getLink()->getTarget();
+                auto link = cfi->getLink();
+                if (!link) continue;
+                auto target = link->getTarget();
                 if (auto plt = dynamic_cast<PLTTrampoline *>(target)) {
                     func_target = dynamic_cast<Function *>(plt->getTarget());
                     // some PLT entry hasn't been resolved at this point.
@@ -97,6 +99,7 @@ void FindSyscalls::visit(Function *function) {
 #endif
         }
     }
+    seen.clear();
 #else
     assert(0);
 #endif
