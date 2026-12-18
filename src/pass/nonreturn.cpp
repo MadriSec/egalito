@@ -166,23 +166,13 @@ int NonReturnFunction::isNonReturn(ControlFlowGraph *cfg, Block* bl, std::set<Bl
     return ret;
 }
 
-bool NonReturnFunction::neverReturns(Function *function)
-{
-	bool isNonReturnFlag = false;
-	ControlFlowGraph *cfg = new ControlFlowGraph(function);
-	if(cfg == NULL)
-		return isNonReturnFlag;
-	if(cfg->get(0) == NULL)
-		return isNonReturnFlag;
-	auto start_bl = (cfg->get(0))->getBlock();
-    	std::set<Block*> visited;
-	noreturn_done.clear();
-        int ret = isNonReturn(cfg, start_bl, visited);
-        if(ret == 1)
-        {
-		isNonReturnFlag = true;
-        }
-	return isNonReturnFlag;
+bool NonReturnFunction::neverReturns(Function *function) {
+    ControlFlowGraph cfg(function);
+    if(cfg.getCount() == 0) return false;
+
+    auto startBlock = cfg.get(0)->getBlock();
+    noreturn_done.clear();
+    return isNonReturn(&cfg, startBlock, {}) == 1;
 }
 
 /*bool NonReturnFunction::neverReturns(Function *function) {
